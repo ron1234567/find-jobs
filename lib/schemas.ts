@@ -58,6 +58,8 @@ export type JobPosting = {
   location: string;
   description: string;
   source: string;
+  /** YYYY-MM-DD, when the posting date could be found. */
+  postedAt?: string;
 };
 
 export const matchReportSchema = z.object({

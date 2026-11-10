@@ -25,7 +25,7 @@ export function tidy(text: string): string {
     .trim();
 }
 
-type PageContent = { title: string; text: string; company?: string; location?: string };
+type PageContent = { title: string; text: string; company?: string; location?: string; postedAt?: string; validThrough?: string };
 
 /**
  * Prefer schema.org JobPosting JSON-LD (LinkedIn, Comeet, most ATSs embed it),
@@ -51,6 +51,8 @@ export function extractPage(html: string, url: string): PageContent {
           text: htmlToText(decodeEntities(String(posting.description))),
           company: org?.name,
           location: [address?.addressLocality, address?.addressCountry].filter(Boolean).join(', ') || undefined,
+          postedAt: typeof posting.datePosted === 'string' ? posting.datePosted : undefined,
+          validThrough: typeof posting.validThrough === 'string' ? posting.validThrough : undefined,
         };
       }
     } catch {

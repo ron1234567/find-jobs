@@ -28,6 +28,8 @@ Web search must be enabled for your Anthropic organization (Console → Settings
 
 Screening and tailoring start as soon as each posting is found, 4 at a time.
 
+**Recent, open postings only.** `addCandidate` refuses, in code, postings that say they are closed (English or Hebrew banners), whose application deadline has passed, or that were posted 60 days ago or more (`MAX_POSTING_AGE_DAYS` in `lib/freshness.ts`). The date comes from Greenhouse/Lever/Remotive data, JSON-LD `datePosted`, or the page text ("Posted 3 weeks ago", "לפני 5 ימים", "Date posted: 12/09/2026"). Postings with no date anywhere are kept. Results show the posting date when known.
+
 **From / To area (optional).** Pick one or two Israeli cities in the form (searchable, English or Hebrew). With both, only jobs located between them count: a corridor around the straight line between the two cities, 8–20 km wide on each side depending on the distance, reaching 8 km past each end. With one city, it is a 15 km radius. The form lists the cities that fall in the area. The search agent is told those cities, and `addCandidate` refuses postings outside the area (or naming no city) in code, before any screening tokens are spent. Remote postings pass only when "Include remote jobs" is checked. Cities and the area rules are in `lib/cities.ts`.
 
 ## Scripts

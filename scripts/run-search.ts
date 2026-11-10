@@ -73,7 +73,8 @@ for (const r of results) {
   const name = `${r.resume.name} - ${r.job.company} - ${r.job.title}`.replace(/[^\w\- ]+/g, '').slice(0, 120);
   await writeFile(`output/${name}.docx`, await renderResumeDocx(r.resume));
   await writeFile(`output/${name}.json`, JSON.stringify(r, null, 2));
-  lines.push(`## ${r.job.title} — ${r.job.company}`, `- Link: ${r.job.url}`, `- Location: ${r.job.location}`, `- Resume: output/${name}.docx`, `- Fit: ${r.report.summary}`);
+  lines.push(`## ${r.job.title} — ${r.job.company}`, `- Link: ${r.job.url}`, `- Location: ${r.job.location}`,
+    ...(r.job.postedAt ? [`- Posted: ${r.job.postedAt}`] : []), `- Resume: output/${name}.docx`, `- Fit: ${r.report.summary}`);
   lines.push(`- Must-haves met: ${Math.round(mustScore(r.report) * 100)}%`);
   const missing = gaps(r.report).map((g) => g.requirement);
   if (missing.length) lines.push(`- Gaps (not on your resume): ${missing.join('; ')}`);

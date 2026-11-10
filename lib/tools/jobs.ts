@@ -1,6 +1,7 @@
 import { tool } from 'ai';
 import { z } from 'zod';
 import { checkArea, type Area } from '../cities';
+import { checkFreshness, MAX_POSTING_AGE_DAYS } from '../freshness';
 import type { JobPosting } from '../schemas';
 import { decodeEntities, extractPage, htmlToText } from './html';
 
@@ -9,7 +10,15 @@ const USER_AGENT =
 const MAX_STORED_CHARS = 20_000;
 const PREVIEW_CHARS = 1_000;
 
-type CachedPage = { title: string; text: string; company?: string; location?: string; source: string };
+type CachedPage = {
+  title: string;
+  text: string;
+  company?: string;
+  location?: string;
+  source: string;
+  postedAt?: string;
+  validThrough?: string;
+};
 
 export type JobEvents = {
   log: (text: string) => void;
@@ -111,7 +120,14 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
       events.log(`Checking Greenhouse board "${board}"…`);
       try {
         const data = await getJson<{
-          jobs: { title: string; absolute_url: string; location?: { name?: string }; content?: string }[];
+          jobs: {
+            title: string;
+            absolute_url: string;
+            location?: { name?: string };
+            content?: string;
+            first_published?: string;
+            application_deadline?: string | null;
+          }[];
         }>(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(board)}/jobs?content=true`);
         const jobs = data.jobs
           .filter((j) => matchesKeyword(j.title, keyword))
@@ -124,9 +140,11 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
             location: j.location?.name,
             text: htmlToText(decodeEntities(j.content ?? '')),
             source: 'greenhouse',
+            postedAt: j.first_published,
+            validThrough: j.application_deadline ?? undefined,
           });
         }
-        return { total: data.jobs.length, jobs: jobs.map((j) => ({ url: normalizeUrl(j.absolute_url), title: j.title, location: j.location?.name })) };
+        return { total: data.jobs.length, jobs: jobs.map((j) => ({ url: normalizeUrl(j.absolute_url), title: j.title, location: j.location?.name, postedAt: j.first_published?.slice(0, 10) })) };
       } catch (err) {
         return { error: (err as Error).message };
       }
@@ -149,6 +167,7 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
             hostedUrl: string;
             categories?: { location?: string };
             descriptionPlain?: string;
+            createdAt?: number;
             lists?: { text: string; content: string }[];
             additionalPlain?: string;
           }[]
@@ -162,9 +181,16 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
             location: j.categories?.location,
             text: [j.descriptionPlain, lists, j.additionalPlain].filter(Boolean).join('\n\n'),
             source: 'lever',
+            postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : undefined,
           });
         }
-        return { total: data.length, jobs: jobs.map((j) => ({ url: normalizeUrl(j.hostedUrl), title: j.text, location: j.categories?.location })) };
+        return { total: data.length, jobs: jobs.map((j) => ({
+            url: normalizeUrl(j.hostedUrl),
+            title: j.text,
+            location: j.categories?.location,
+            postedAt: j.createdAt ? new Date(j.createdAt).toISOString().slice(0, 10) : undefined,
+          })),
+        };
       } catch (err) {
         return { error: (err as Error).message };
       }
@@ -178,7 +204,14 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
       events.log(`Searching Remotive for "${search}"…`);
       try {
         const data = await getJson<{
-          jobs: { url: string; title: string; company_name: string; candidate_required_location: string; description: string }[];
+          jobs: {
+            url: string;
+            title: string;
+            company_name: string;
+            candidate_required_location: string;
+            description: string;
+            publication_date?: string;
+          }[];
         }>(`https://remotive.com/api/remote-jobs?search=${encodeURIComponent(search)}&limit=20`);
         const jobs = data.jobs.filter((j) => /worldwide|anywhere|israel|emea|europe/i.test(j.candidate_required_location));
         for (const j of jobs) {
@@ -188,6 +221,7 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
             location: `Remote (${j.candidate_required_location})`,
             text: htmlToText(j.description),
             source: 'remotive',
+            postedAt: j.publication_date,
           });
         }
         return { jobs: jobs.map((j) => ({ url: normalizeUrl(j.url), title: j.title, company: j.company_name, location: j.candidate_required_location })) };
@@ -218,7 +252,12 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
       const page = s.pages.get(key);
       if (!page) return { added: false, message: 'Not read yet. Call fetchJobPage on this URL first.' };
 
-      // Checked in code (free) so out-of-area postings never reach the screening model.
+      // Checked in code (free) so closed, old and out-of-area postings never reach the screening model.
+      const fresh = checkFreshness(page);
+      if (!fresh.ok) {
+        events.log(`Skipped: ${title} @ ${company} (${fresh.reason})`);
+        return { added: false, message: `Not added: ${fresh.reason}. Look for postings from the last ${MAX_POSTING_AGE_DAYS} days.` };
+      }
       const area = checkArea(opts.area, [location, page.location].filter(Boolean).join(' / '), page.text, opts.includeRemote);
       if (!area.ok) {
         events.log(`Outside the area: ${title} @ ${company} (${area.reason})`);
@@ -233,6 +272,7 @@ export function createJobTools(s: JobStore, events: JobEvents, opts: { includeRe
         location,
         description: page.text,
         source: page.source,
+        postedAt: fresh.postedAt,
       };
       s.candidates.set(key, job);
       events.candidate(job);

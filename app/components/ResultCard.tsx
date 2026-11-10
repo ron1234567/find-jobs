@@ -40,6 +40,7 @@ export function ResultCard({ result }: { result: ResultData }) {
           <h3 className="text-lg font-semibold">{job.title}</h3>
           <p className="text-sm text-neutral-500">
             {job.company} · {job.location}
+            {job.postedAt && ` · Posted ${job.postedAt}`}
           </p>
           <a
             href={job.url}

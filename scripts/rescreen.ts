@@ -9,6 +9,7 @@ import { parseResume } from '../lib/agents/parse-resume';
 import { tailorResume } from '../lib/agents/tailor';
 import { renderResumeDocx } from '../lib/docx';
 import { extractResumeText } from '../lib/extract';
+import { checkFreshness } from '../lib/freshness';
 import { formatTokenUsage } from '../lib/models';
 import type { Resume } from '../lib/schemas';
 import { createJobTools, JobStore, normalizeUrl } from '../lib/tools/jobs';
@@ -37,7 +38,11 @@ const ctx = { toolCallId: 'rescreen', messages: [] } as never;
 const screen = async ([, title, company, url]: RegExpExecArray) => {
   const page = (await tools.fetchJobPage.execute!({ url }, ctx)) as { error?: string };
   if (page.error) return console.log(`?? ${title} @ ${company}: ${page.error}`);
-  const description = store.pages.get(normalizeUrl(url))!.text;
+  const cached = store.pages.get(normalizeUrl(url))!;
+  const fresh = checkFreshness(cached);
+  if (!fresh.ok) return console.log(`skip ${title} @ ${company}
+     ${fresh.reason}`);
+  const description = cached.text;
   const job = { id: url, url, title, company, location: '', description, source: '' };
   const report = await checkRequirements(resume, job);
   if (!passesGate(report)) return console.log(`fail ${title} @ ${company}\n     ${rejectionReason(report)}`);
