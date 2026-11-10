@@ -41,6 +41,10 @@ Screening and tailoring start as soon as each posting is found, 4 at a time.
 
 Every script prints its token use. To keep it low: the rules and resume are sent as a cached system prompt (later calls read them at a tenth of the price), the search agent caches its growing conversation each step, prompts use compact JSON, posting text is capped at 6,000 characters, page previews at 1,000 and board lists at 10 jobs, and tailoring gets the screened requirement list instead of the full posting.
 
+## Deploying (Vercel)
+
+The search spends your Anthropic credits, so a deployed copy is password-protected. In the Vercel project settings (Environment Variables), add `ANTHROPIC_API_KEY` and `APP_PASSWORD`, then redeploy. The form shows a password field when the server needs one. On Vercel, searches refuse to run until `APP_PASSWORD` is set; locally it is optional. `/api/run` has a 300 s limit (the Hobby plan maximum), so very large runs may be cut off.
+
 ## Config
 
 Every stage (profile, search agent, screening, tailoring, fact-check) uses one model: `MODEL` (default `claude-haiku-5-5`) at `EFFORT` (default `low`), set in `lib/models.ts`. Low effort means less thinking, fewer tool calls and shorter answers. If results get worse, try `EFFORT=medium` first, then `MODEL=claude-sonnet-5-5`.

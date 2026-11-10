@@ -2,11 +2,20 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CitySelect } from './components/CitySelect';
 import { ResultCard } from './components/ResultCard';
 import { citiesInArea, describeArea, hasArea } from '@/lib/cities';
 import type { AppUIMessage, CandidateData, ResultData, StatusData } from '@/lib/schemas';
+
+/** Server errors arrive as the raw response body, often {"error": "…"}. */
+function errorText(message: string) {
+  try {
+    return (JSON.parse(message) as { error?: string }).error ?? message;
+  } catch {
+    return message;
+  }
+}
 
 const STATE_LABEL: Record<CandidateData['state'], string> = {
   found: 'Queued',
@@ -30,6 +39,15 @@ export default function Page() {
   const areaCities = hasArea(area) ? citiesInArea(area) : [];
   const [logs, setLogs] = useState<string[]>([]);
   const [formError, setFormError] = useState('');
+  const [passwordRequired, setPasswordRequired] = useState(false);
+  const [password, setPassword] = useState('');
+
+  useEffect(() => {
+    fetch('/api/run')
+      .then((res) => res.json() as Promise<{ passwordRequired: boolean }>)
+      .then((data) => setPasswordRequired(data.passwordRequired))
+      .catch(() => {});
+  }, []);
 
   const { messages, sendMessage, setMessages, status, stop, error } = useChat<AppUIMessage>({
     transport: new DefaultChatTransport({ api: '/api/run' }),
@@ -59,10 +77,11 @@ export default function Page() {
     if (!file) return setFormError('Choose your resume first.');
     if (!/\.(pdf|docx)$/i.test(file.name)) return setFormError('Use a PDF or DOCX file.');
     if (file.size > 3 * 1024 * 1024) return setFormError('File is larger than 3 MB.');
+    if (passwordRequired && !password) return setFormError('Enter the site password.');
     setFormError('');
     setLogs([]);
     setMessages([]);
-    sendMessage({ text: 'Find matching jobs', files }, { body: { roles, maxCandidates, includeRemote, includeLowerLevel, from, to } });
+    sendMessage({ text: 'Find matching jobs', files }, { body: { roles, maxCandidates, includeRemote, includeLowerLevel, from, to, password } });
   }
 
   const rejected = candidates.filter((c) => c.state === 'rejected' || c.state === 'failed');
@@ -127,6 +146,18 @@ export default function Page() {
             Include roles one level below mine
           </label>
         </div>
+        {passwordRequired && (
+          <label className="block">
+            <span className="text-sm font-medium">Site password</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-neutral-300 bg-transparent px-3 py-2 text-sm dark:border-neutral-700"
+            />
+          </label>
+        )}
         {formError && <p className="text-sm text-red-600">{formError}</p>}
         <div className="flex gap-3">
           <button
@@ -174,7 +205,7 @@ export default function Page() {
         </section>
       )}
 
-      {error && <p className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error.message}</p>}
+      {error && <p className="mt-6 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{errorText(error.message)}</p>}
 
       {results.length > 0 && (
         <section className="mt-8 space-y-4">

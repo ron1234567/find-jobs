@@ -1,4 +1,6 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai';
+import { connection } from 'next/server';
+import { checkPassword, passwordRequired } from '@/lib/auth';
 import { runPipeline } from '@/lib/pipeline';
 import { findCity } from '@/lib/cities';
 import type { AppUIMessage, RunOptions } from '@/lib/schemas';
@@ -14,14 +16,27 @@ type RunRequest = {
   includeLowerLevel?: boolean;
   from?: string;
   to?: string;
+  password?: string;
 };
 
+/** Tells the form whether to show the password field. */
+export async function GET() {
+  await connection(); // read the environment per request, not at build time
+  return Response.json({ passwordRequired: passwordRequired() });
+}
+
 export async function POST(req: Request) {
+  const body = (await req.json()) as RunRequest;
+  const denied = checkPassword(body.password);
+  if (denied) return denied;
+
   if (!process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: 'ANTHROPIC_API_KEY is not set in .env.local' }, { status: 500 });
+    return Response.json(
+      { error: 'ANTHROPIC_API_KEY is not set (in .env.local, or the Vercel project settings).' },
+      { status: 500 },
+    );
   }
 
-  const body = (await req.json()) as RunRequest;
   const filePart = body.messages
     .at(-1)
     ?.parts.find((p): p is Extract<typeof p, { type: 'file' }> => p.type === 'file');
