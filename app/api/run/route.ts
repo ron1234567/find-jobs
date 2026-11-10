@@ -1,0 +1,58 @@
+import { createUIMessageStream, createUIMessageStreamResponse } from 'ai';
+import { runPipeline } from '@/lib/pipeline';
+import { findCity } from '@/lib/cities';
+import type { AppUIMessage, RunOptions } from '@/lib/schemas';
+
+export const maxDuration = 800;
+
+type RunRequest = {
+  messages: AppUIMessage[];
+  maxCandidates?: number;
+  roles?: string;
+  includeRemote?: boolean;
+  includeLowerLevel?: boolean;
+  from?: string;
+  to?: string;
+};
+
+export async function POST(req: Request) {
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return Response.json({ error: 'ANTHROPIC_API_KEY is not set in .env.local' }, { status: 500 });
+  }
+
+  const body = (await req.json()) as RunRequest;
+  const filePart = body.messages
+    .at(-1)
+    ?.parts.find((p): p is Extract<typeof p, { type: 'file' }> => p.type === 'file');
+  if (!filePart?.url.startsWith('data:')) {
+    return Response.json({ error: 'Attach a PDF or DOCX resume.' }, { status: 400 });
+  }
+
+  const base64 = filePart.url.slice(filePart.url.indexOf(',') + 1);
+  const file = {
+    bytes: new Uint8Array(Buffer.from(base64, 'base64')),
+    mediaType: filePart.mediaType,
+    filename: filePart.filename ?? '',
+  };
+  const options: RunOptions = {
+    maxCandidates: Math.min(Math.max(Number(body.maxCandidates) || 15, 3), 30),
+    roles: body.roles?.trim() || undefined,
+    includeRemote: body.includeRemote ?? true,
+    includeLowerLevel: body.includeLowerLevel ?? true,
+    // Unknown names are dropped, so a bad value can never filter out everything.
+    area: { from: findCity(body.from)?.name, to: findCity(body.to)?.name },
+  };
+
+  const stream = createUIMessageStream<AppUIMessage>({
+    execute: async ({ writer }) => {
+      writer.write({ type: 'start' });
+      await runPipeline(writer, file, options, req.signal);
+    },
+    onError: (error) => {
+      console.error(error);
+      return error instanceof Error ? error.message : 'Something went wrong.';
+    },
+  });
+
+  return createUIMessageStreamResponse({ stream });
+}

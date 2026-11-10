@@ -1,0 +1,45 @@
+{
+  "name": "find-jobs",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node --use-system-ca node_modules/next/dist/bin/next dev",
+    "build": "next build",
+    "start": "node --use-system-ca node_modules/next/dist/bin/next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "fixture": "tsx scripts/make-fixture.ts",
+    "test:match": "tsx --env-file=.env.local scripts/test-match.ts",
+    "test:tools": "tsx scripts/test-tools.ts",
+    "search": "tsx scripts/run-search.ts",
+    "rescreen": "tsx --env-file=.env.local scripts/rescreen.ts",
+    "test:search": "tsx scripts/run-search.ts fixtures/sample-resume.docx 3"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.96",
+    "@ai-sdk/react": "^4.0.166",
+    "@mozilla/readability": "^0.6.0",
+    "ai": "^7.0.162",
+    "docx": "^9.15.2",
+    "linkedom": "^0.18.15",
+    "mammoth": "^1.13.0",
+    "next": "16.4.5",
+    "p-limit": "^7.3.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "unpdf": "^2.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.5",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.15",
+    "typescript": "^5"
+  },
+  "type": "module"
+}
