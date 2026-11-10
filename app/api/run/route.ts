@@ -3,7 +3,8 @@ import { runPipeline } from '@/lib/pipeline';
 import { findCity } from '@/lib/cities';
 import type { AppUIMessage, RunOptions } from '@/lib/schemas';
 
-export const maxDuration = 800;
+// Vercel Hobby allows at most 300 s per function. A run that takes longer is cut off.
+export const maxDuration = 300;
 
 type RunRequest = {
   messages: AppUIMessage[];
