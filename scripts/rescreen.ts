@@ -8,6 +8,7 @@ import { checkRequirements, gaps, passesGate, rejectionReason } from '../lib/age
 import { parseResume } from '../lib/agents/parse-resume';
 import { tailorResume } from '../lib/agents/tailor';
 import { renderResumeDocx } from '../lib/docx';
+import { renderResumePdf } from '../lib/pdf';
 import { extractResumeText } from '../lib/extract';
 import { checkFreshness } from '../lib/freshness';
 import { formatTokenUsage } from '../lib/models';
@@ -53,9 +54,12 @@ const screen = async ([, title, company, url]: RegExpExecArray) => {
   const name = `${resume.name} - ${company} - ${title}`.replace(/[^\w\- ]+/g, '').slice(0, 120);
   await mkdir('output', { recursive: true });
   await writeFile(`output/${name}.docx`, await renderResumeDocx(tailored.resume));
+  await renderResumePdf(tailored.resume)
+    .then((pdf) => writeFile(`output/${name}.pdf`, pdf))
+    .catch((err: Error) => console.log(`     (no PDF: ${err.message})`));
   await writeFile(`output/${name}.json`, JSON.stringify({ job: { title, company, url }, report, ...tailored }, null, 2));
   const reverted = tailored.revertedClaims.length ? ` (reverted: ${tailored.revertedClaims.join(' | ')})` : '';
-  console.log(`     -> output/${name}.docx${reverted}`);
+  console.log(`     -> output/${name}.docx and .pdf${reverted}`);
 };
 
 // Screen one posting first so the cached rules + resume exist before the parallel calls read them.

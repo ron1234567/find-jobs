@@ -6,30 +6,37 @@ import type { ResultData } from '@/lib/schemas';
 
 export function ResultCard({ result }: { result: ResultData }) {
   const { job, report, resume, revertedClaims } = result;
-  const [downloading, setDownloading] = useState(false);
+  const [downloading, setDownloading] = useState<'docx' | 'pdf' | null>(null);
+  const [downloadError, setDownloadError] = useState('');
   const musts = report.requirements.filter((r) => r.type === 'must');
   const core = musts.filter((r) => r.core);
   const nices = report.requirements.filter((r) => r.type === 'nice');
   const missing = gaps(report);
 
-  async function download() {
-    setDownloading(true);
+  async function download(format: 'docx' | 'pdf') {
+    setDownloading(format);
+    setDownloadError('');
     try {
       const filename = `${resume.name} - ${job.company} - ${job.title}`;
-      const res = await fetch('/api/docx', {
+      const res = await fetch('/api/resume', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ resume, filename }),
+        body: JSON.stringify({ resume, filename, format }),
       });
-      if (!res.ok) throw new Error('Download failed');
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(body.error ?? 'Download failed.');
+      }
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${filename.replace(/[^\w\- ]+/g, '')}.docx`;
+      a.download = `${filename.replace(/[^\w\- ]+/g, '')}.${format}`;
       a.click();
       URL.revokeObjectURL(url);
+    } catch (err) {
+      setDownloadError((err as Error).message);
     } finally {
-      setDownloading(false);
+      setDownloading(null);
     }
   }
 
@@ -51,14 +58,24 @@ export function ResultCard({ result }: { result: ResultData }) {
             {job.url}
           </a>
         </div>
-        <button
-          onClick={download}
-          disabled={downloading}
-          className="shrink-0 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-        >
-          {downloading ? 'Preparing…' : 'Download tailored resume (.docx)'}
-        </button>
+        <div className="flex shrink-0 gap-2">
+          <button
+            onClick={() => download('docx')}
+            disabled={downloading !== null}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          >
+            {downloading === 'docx' ? 'Preparing…' : 'Word (.docx)'}
+          </button>
+          <button
+            onClick={() => download('pdf')}
+            disabled={downloading !== null}
+            className="rounded-lg border border-blue-600 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-50 dark:text-blue-300 dark:hover:bg-blue-950"
+          >
+            {downloading === 'pdf' ? 'Preparing…' : 'PDF'}
+          </button>
+        </div>
       </div>
+      {downloadError && <p className="mt-2 text-sm text-red-600">{downloadError}</p>}
 
       <p className="mt-3 text-sm">{report.summary}</p>
 

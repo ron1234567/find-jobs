@@ -24,7 +24,7 @@ Web search must be enabled for your Anthropic organization (Console → Settings
 | Gate | `lib/agents/match.ts` | Lists every requirement as must/nice, marks the main (core) ones, with resume evidence. Kept if every core requirement is met and at least 50% of must-haves (`MIN_MUST_RATIO` in `lib/gate.ts`). Unmet secondary must-haves are shown as gaps |
 | Tailor | `lib/agents/tailor.ts` | Rewrites headline, summary, skill order and bullets toward the posting. Every bullet maps to an original bullet; skills are filtered to the original list in code |
 | Fact-check | `lib/agents/tailor.ts` | A second model flags unsupported claims; flagged lines revert to the original wording |
-| DOCX | `lib/docx.ts`, `app/api/docx` | Rendered on demand when you click Download |
+| Word and PDF | `lib/docx.ts`, `lib/pdf.ts`, `app/api/resume` | Rendered on demand when you click Word or PDF (same layout in both). PDF uses the built-in Helvetica font, so a resume with Hebrew text is offered as Word only |
 
 Screening and tailoring start as soon as each posting is found, 4 at a time.
 
